@@ -6,6 +6,8 @@ A minimal web UI for explicit ACC Hub and Project selection
 """
 
 import json
+import os
+from pathlib import Path
 from flask import Flask, render_template, jsonify, request
 
 from auth import AuthManager, AuthError
@@ -130,6 +132,38 @@ def get_projects(hub_or_account_id):
         return jsonify({
             "status": "error",
             "message": f"Unexpected error: {str(e)}"
+        }), 500
+
+
+@app.route('/api/workspaces')
+def get_workspaces():
+    """List existing workspace directories under C:/Dev/MCP2/projects"""
+    # Force reload trigger
+    try:
+        projects_dir = Path("C:/Dev/MCP2/projects")
+        workspaces = []
+        
+        if projects_dir.exists() and projects_dir.is_dir():
+            for item in projects_dir.iterdir():
+                if item.is_dir():
+                    workspace = {
+                        "slug": item.name,
+                        "path": str(item).replace("\\", "/")
+                    }
+                    workspaces.append(workspace)
+        
+        # Sort workspaces by slug for consistent ordering
+        workspaces.sort(key=lambda x: x["slug"])
+        
+        return jsonify({
+            "status": "success",
+            "workspaces": workspaces
+        })
+        
+    except Exception as e:
+        return jsonify({
+            "status": "error",
+            "message": f"Failed to list workspaces: {str(e)}"
         }), 500
 
 
@@ -268,37 +302,32 @@ def select_hub_project():
             "canonical_contract_path": contract_writer.get_output_path()
         }
         
-        # NEW BEHAVIOR: Optional workspace creation
+        # NEW BEHAVIOR: Optional workspace binding (no creation)
         if workspace_slug and workspace_slug.strip():
             try:
-                # Validate workspace slug
-                workspace_validation = contract_writer.validate_workspace_slug(workspace_slug.strip(), allow_overwrite=False)
-                if not workspace_validation["valid"]:
-                    return jsonify({
-                        "status": "error",
-                        "message": "Workspace validation failed",
-                        "workspace_errors": workspace_validation["errors"]
-                    }), 400
-                
-                # Create workspace
-                workspace_result = contract_writer.create_project_workspace(selected_hub, selected_project, workspace_slug.strip())
+                # Bind to existing workspace
+                workspace_result = contract_writer.bind_to_existing_workspace(selected_hub, selected_project, workspace_slug.strip())
                 
                 # Enhanced response with workspace paths
                 response_data.update({
-                    "message": "Selection confirmed, contract written, and workspace created",
+                    "message": "Selection confirmed, contract written, and bound to workspace",
                     "workspace_root": workspace_result["workspace_root"],
                     "workspace_contract_path": workspace_result["workspace_contract"],
                     "local_canonical_copy_path": workspace_result["canonical_copy"]
                 })
                 
-            except (ValueError, OSError) as e:
+            except ValueError as e:
                 return jsonify({
                     "status": "error",
-                    "message": "Workspace creation failed",
-                    "workspace_errors": [str(e)]
+                    "message": str(e)
                 }), 400
+            except Exception as e:
+                return jsonify({
+                    "status": "error",
+                    "message": f"Workspace binding failed: {str(e)}"
+                }), 500
         else:
-            # No workspace creation requested
+            # No workspace binding requested
             response_data["message"] = "Selection confirmed and contract written"
         
         return jsonify(response_data)

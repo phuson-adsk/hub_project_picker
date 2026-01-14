@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import shutil
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Any
@@ -549,8 +550,88 @@ Write-Host "C:\\Dev\\MCP2\\.venv\\Scripts\\python.exe .\\scripts\\cli\\run_specs
 """
         
         case3_path = validation_cases_dir / "case3_transcript_dryrun.md"
-        with open(case3_path, 'w') as f:
+        with open(case3_path, 'w', encoding='utf-8') as f:
             f.write(case3_content)
+    
+    def bind_to_existing_workspace(self, hub: Dict[str, Any], project: Dict[str, Any], workspace_slug: str) -> Dict[str, str]:
+        """
+        Bind hub/project selection to existing workspace (no folder creation)
+        Input: hub dict, project dict, existing workspace slug
+        Output: {"workspace_root": str, "workspace_contract": str, "canonical_copy": str}
+        Updates: workspace.json + projects.canonical.json in existing workspace
+        """
+        # Validate inputs
+        if not workspace_slug:
+            raise ValueError("Workspace slug is required")
+        
+        workspace_root = Path(f"C:/Dev/MCP2/projects/{workspace_slug}")
+        
+        # Validate workspace exists
+        if not workspace_root.exists():
+            raise ValueError(f"Workspace directory does not exist: {workspace_root}")
+        
+        if not workspace_root.is_dir():
+            raise ValueError(f"Workspace path is not a directory: {workspace_root}")
+        
+        # Ensure contracts directory exists
+        contracts_dir = workspace_root / "contracts"
+        contracts_dir.mkdir(exist_ok=True)
+        
+        try:
+            # Create/update workspace.json
+            now = datetime.utcnow().isoformat() + "Z"
+            workspace_contract = {
+                "workspace_slug": workspace_slug,
+                "updated_at": now,
+                "bound_by": "hub_project_picker",
+                "version": "1.0",
+                "paths": {
+                    "root": str(workspace_root).replace("\\", "/"),
+                    "contracts": str(contracts_dir).replace("\\", "/")
+                },
+                "selected_hub": {
+                    "acc_hub_id": hub["acc_hub_id"],
+                    "acc_account_id": hub["acc_account_id"],
+                    "name": hub["name"]
+                },
+                "selected_project": {
+                    "acc_project_id": project["acc_project_id"],
+                    "dm_project_id": project.get("dm_project_id", f"b.{project['acc_project_id']}"),
+                    "name": project["name"]
+                },
+                "canonical_binding": "C:/Dev/MCP2/outputs/projects.json",
+                "notes": [
+                    "This workspace is NON-CANONICAL and for project organization only",
+                    "All execution uses canonical binding at outputs/projects.json",
+                    "All execution outputs go to C:/Dev/MCP2/outputs/runs/"
+                ]
+            }
+            
+            workspace_contract_path = contracts_dir / "workspace.json"
+            with open(workspace_contract_path, 'w', encoding='utf-8') as f:
+                json.dump(workspace_contract, f, indent=2)
+            
+            # Copy canonical projects.json
+            canonical_source = Path("C:/Dev/MCP2/outputs/projects.json")
+            canonical_copy_path = contracts_dir / "projects.canonical.json"
+            
+            if canonical_source.exists():
+                shutil.copy2(canonical_source, canonical_copy_path)
+            else:
+                # Create empty canonical copy if source doesn't exist yet
+                with open(canonical_copy_path, 'w', encoding='utf-8') as f:
+                    json.dump({}, f, indent=2)
+            
+            return {
+                "workspace_root": str(workspace_root),
+                "workspace_contract": str(workspace_contract_path),
+                "canonical_copy": str(canonical_copy_path)
+            }
+            
+        except OSError as e:
+            raise OSError(f"Failed to bind to workspace: {e}")
+        except Exception as e:
+            raise ValueError(f"Workspace binding failed: {e}")
 
 
 
