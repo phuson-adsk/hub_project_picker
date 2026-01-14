@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hub Project Picker</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .status {
+            padding: 12px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+        
+        .status.success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .status.error {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .status.loading {
+            background-color: #d1ecf1;
+            color: #0c5460;
+            border: 1px solid #bee5eb;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        select {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+            background-color: white;
+        }
+        
+        select:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+        
+        select:disabled {
+            background-color: #f8f9fa;
+            color: #6c757d;
+        }
+        
+        .filter-input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+        
+        .selection-summary {
+            background-color: #f8f9fa;
+            padding: 15px;
+            border-radius: 4px;
+            margin: 20px 0;
+            border-left: 4px solid #007bff;
+        }
+        
+        .selection-summary h3 {
+            margin: 0 0 10px 0;
+            color: #333;
+        }
+        
+        .selection-item {
+            margin: 5px 0;
+            color: #666;
+        }
+        
+        .confirm-button {
+            background-color: #28a745;
+            color: white;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 4px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 20px;
+        }
+        
+        .confirm-button:disabled {
+            background-color: #6c757d;
+            cursor: not-allowed;
+        }
+        
+        .confirm-button:hover:not(:disabled) {
+            background-color: #218838;
+        }
+        
+        .loading-spinner {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #333;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-right: 8px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .input-group {
+            display: flex;
+            align-items: stretch;
+        }
+        
+        .input-group input {
+            flex: 1;
+            border-top-right-radius: 0;
+            border-bottom-right-radius: 0;
+            border-right: none;
+        }
+        
+        .input-group button {
+            border-top-left-radius: 0;
+            border-bottom-left-radius: 0;
+            background-color: #6c757d;
+            color: white;
+            border: 2px solid #6c757d;
+            padding: 12px 16px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        
+        .input-group button:hover {
+            background-color: #5a6268;
+            border-color: #5a6268;
+        }
+        
+        .form-text {
+            font-size: 12px;
+            color: #6c757d;
+            margin-top: 4px;
+        }
+        
+        .alert {
+            padding: 8px 12px;
+            border-radius: 4px;
+            margin-top: 8px;
+            font-size: 14px;
+        }
+        
+        .alert-success {
+            background-color: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+        
+        .alert-warning {
+            background-color: #fff3cd;
+            color: #856404;
+            border: 1px solid #ffeaa7;
+        }
+        
+        .alert-danger {
+            background-color: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+        
+        .workspace-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ddd;
+            border-radius: 4px;
+            font-size: 16px;
+        }
+        
+        .workspace-input:focus {
+            outline: none;
+            border-color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Hub Project Picker</h1>
+        
+        <div id="status" class="status loading">
+            <span class="loading-spinner"></span>
+            Checking system status...
+        </div>
+        
+        <div id="main-form" class="hidden">
+            <div class="form-group">
+                <label for="hub-filter">Filter Hubs:</label>
+                <input type="text" id="hub-filter" class="filter-input" placeholder="Type to filter hubs...">
+                <label for="hub-select">Select Hub (Account):</label>
+                <select id="hub-select" disabled>
+                    <option value="">Loading hubs...</option>
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="project-select">Select Project:</label>
+                <select id="project-select" disabled>
+                    <option value="">First select a hub</option>
+                </select>
+            </div>
+            
+            <!-- Workspace Selection Section -->
+            <div id="workspace-section" class="form-group hidden">
+                <label for="workspace-slug">Project Workspace (Optional):</label>
+                <p class="form-text">Create a project folder for organizing transcripts, notes, and generated assets.</p>
+                <div class="input-group">
+                    <input type="text" id="workspace-slug" class="workspace-input" placeholder="Enter workspace name">
+                    <button type="button" id="suggest-workspace-btn">Suggest</button>
+                </div>
+                <div class="form-text">
+                    Path: <span id="workspace-path-preview">C:\Dev\MCP2\projects\</span>
+                </div>
+                <div id="workspace-validation"></div>
+            </div>
+            
+            <div id="selection-summary" class="selection-summary hidden">
+                <h3>Current Selection</h3>
+                <div class="selection-item"><strong>Hub:</strong> <span id="selected-hub-name">None</span></div>
+                <div class="selection-item"><strong>Project:</strong> <span id="selected-project-name">None</span></div>
+            </div>
+            
+            <button id="confirm-button" class="confirm-button" disabled>
+                Confirm Selection & Write Contract
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Application state
+        let hubs = [];
+        let projects = [];
+        let selectedHub = null;
+        let selectedProject = null;
+        
+        // DOM elements
+        const statusDiv = document.getElementById('status');
+        const mainForm = document.getElementById('main-form');
+        const hubFilter = document.getElementById('hub-filter');
+        const hubSelect = document.getElementById('hub-select');
+        const projectSelect = document.getElementById('project-select');
+        const workspaceSection = document.getElementById('workspace-section');
+        const workspaceSlugInput = document.getElementById('workspace-slug');
+        const suggestWorkspaceBtn = document.getElementById('suggest-workspace-btn');
+        const workspacePathPreview = document.getElementById('workspace-path-preview');
+        const workspaceValidation = document.getElementById('workspace-validation');
+        const selectionSummary = document.getElementById('selection-summary');
+        const selectedHubName = document.getElementById('selected-hub-name');
+        const selectedProjectName = document.getElementById('selected-project-name');
+        const confirmButton = document.getElementById('confirm-button');
+        
+        // Utility functions
+        function showStatus(message, type = 'loading') {
+            statusDiv.className = `status ${type}`;
+            if (type === 'loading') {
+                statusDiv.innerHTML = `<span class="loading-spinner"></span>${message}`;
+            } else {
+                statusDiv.innerHTML = message;
+            }
+        }
+        
+        function showError(message) {
+            showStatus(message, 'error');
+            mainForm.classList.add('hidden');
+        }
+        
+        function showSuccess(message) {
+            showStatus(message, 'success');
+        }
+        
+        function updateSelectionSummary() {
+            if (selectedHub && selectedProject) {
+                selectedHubName.textContent = selectedHub.name;
+                selectedProjectName.textContent = selectedProject.name;
+                selectionSummary.classList.remove('hidden');
+                confirmButton.disabled = false;
+                
+                // Show workspace section when both hub and project are selected
+                workspaceSection.classList.remove('hidden');
+            } else {
+                selectionSummary.classList.add('hidden');
+                confirmButton.disabled = true;
+                
+                // Hide workspace section when selection is incomplete
+                workspaceSection.classList.add('hidden');
+                workspaceSlugInput.value = '';
+                updateWorkspacePreview();
+                clearWorkspaceValidation();
+            }
+        }
+        
+        function updateWorkspacePreview() {
+            const slug = workspaceSlugInput.value.trim();
+            workspacePathPreview.textContent = slug ? `C:\\Dev\\MCP2\\projects\\${slug}\\` : 'C:\\Dev\\MCP2\\projects\\';
+        }
+        
+        function showWorkspaceValidation(validation) {
+            if (validation.valid) {
+                workspaceValidation.innerHTML = '<div class="alert alert-success">✅ Workspace name is valid</div>';
+            } else {
+                workspaceValidation.innerHTML = '<div class="alert alert-warning">⚠️ Issues: ' + validation.errors.join(', ') + '</div>';
+            }
+        }
+        
+        function clearWorkspaceValidation() {
+            workspaceValidation.innerHTML = '';
+        }
+        
+        function showWorkspaceError(message) {
+            workspaceValidation.innerHTML = '<div class="alert alert-danger">❌ ' + message + '</div>';
+        }
+        
+        function populateHubSelect(filteredHubs = null) {
+            const hubsToShow = filteredHubs || hubs;
+            hubSelect.innerHTML = '<option value="">Select a hub...</option>';
+            
+            hubsToShow.forEach(hub => {
+                const option = document.createElement('option');
+                option.value = hub.acc_hub_id;
+                option.textContent = `${hub.name} (${hub.acc_account_id})`;
+                hubSelect.appendChild(option);
+            });
+        }
+        
+        function filterHubs() {
+            const filterText = hubFilter.value.toLowerCase();
+            if (!filterText) {
+                populateHubSelect();
+                return;
+            }
+            
+            const filtered = hubs.filter(hub => 
+                hub.name.toLowerCase().includes(filterText) ||
+                hub.acc_account_id.toLowerCase().includes(filterText)
+            );
+            populateHubSelect(filtered);
+        }
+        
+        // API functions
+        async function checkStatus() {
+            try {
+                const response = await fetch('/api/status');
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    showSuccess(`System ready. Found ${data.hub_count} hub(s).`);
+                    return true;
+                } else {
+                    showError(`System error: ${data.message}`);
+                    return false;
+                }
+            } catch (error) {
+                showError(`Connection error: ${error.message}`);
+                return false;
+            }
+        }
+        
+        async function loadHubs() {
+            try {
+                showStatus('Loading hubs...');
+                const response = await fetch('/api/hubs');
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    hubs = data.hubs;
+                    populateHubSelect();
+                    hubSelect.disabled = false;
+                    showSuccess(`Loaded ${hubs.length} hub(s). Please make your selection.`);
+                    mainForm.classList.remove('hidden');
+                } else {
+                    showError(`Failed to load hubs: ${data.message}`);
+                }
+            } catch (error) {
+                showError(`Error loading hubs: ${error.message}`);
+            }
+        }
+        
+        async function loadProjects(accountId) {
+            try {
+                showStatus('Loading projects...');
+                projectSelect.innerHTML = '<option value="">Loading projects...</option>';
+                projectSelect.disabled = true;
+                
+                const response = await fetch(`/api/projects/${accountId}`);
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    projects = data.projects;
+                    projectSelect.innerHTML = '<option value="">Select a project...</option>';
+                    
+                    projects.forEach(project => {
+                        const option = document.createElement('option');
+                        option.value = project.acc_project_id;
+                        option.textContent = project.name;
+                        projectSelect.appendChild(option);
+                    });
+                    
+                    projectSelect.disabled = false;
+                    showSuccess(`Loaded ${projects.length} project(s) for selected hub.`);
+                } else {
+                    showError(`Failed to load projects: ${data.message}`);
+                }
+            } catch (error) {
+                showError(`Error loading projects: ${error.message}`);
+            }
+        }
+        
+        async function suggestWorkspace() {
+            if (!selectedHub || !selectedProject) {
+                showWorkspaceError('Please select hub and project first');
+                return;
+            }
+            
+            try {
+                const response = await fetch('/api/suggest-workspace', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        hub_id: selectedHub.acc_hub_id,
+                        hub_name: selectedHub.name,
+                        project_id: selectedProject.acc_project_id,
+                        project_name: selectedProject.name
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    workspaceSlugInput.value = data.suggested_slug;
+                    updateWorkspacePreview();
+                    showWorkspaceValidation(data.validation);
+                } else {
+                    showWorkspaceError(data.message);
+                }
+            } catch (error) {
+                showWorkspaceError('Failed to suggest workspace: ' + error.message);
+            }
+        }
+        
+        async function confirmSelection() {
+            if (!selectedHub || !selectedProject) {
+                showError('Both hub and project must be selected');
+                return;
+            }
+            
+            try {
+                const workspaceSlug = workspaceSlugInput.value.trim();
+                const statusMessage = workspaceSlug ? 'Writing contract and creating workspace...' : 'Writing contract file...';
+                showStatus(statusMessage);
+                confirmButton.disabled = true;
+                
+                const requestData = {
+                    hub_id: selectedHub.acc_hub_id,
+                    project_id: selectedProject.acc_project_id
+                };
+                
+                if (workspaceSlug) {
+                    requestData.workspace_slug = workspaceSlug;
+                }
+                
+                const response = await fetch('/api/select', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(requestData)
+                });
+                
+                const data = await response.json();
+                
+                if (data.status === 'success') {
+                    let successMessage = `✅ Selection confirmed!<br>📄 Contract: <code>${data.canonical_contract_path}</code>`;
+                    
+                    if (data.workspace_root) {
+                        successMessage += `<br>📁 Workspace: <code>${data.workspace_root}</code>`;
+                        successMessage += `<br>📋 Validation cases: <code>${data.workspace_root}\\validation_cases\\</code>`;
+                    }
+                    
+                    showSuccess(successMessage);
+                } else {
+                    let errorMessage = `Failed to confirm selection: ${data.message}`;
+                    if (data.workspace_errors) {
+                        errorMessage += '<br>Workspace errors:<ul>';
+                        data.workspace_errors.forEach(error => {
+                            errorMessage += `<li>${error}</li>`;
+                        });
+                        errorMessage += '</ul>';
+                    }
+                    showError(errorMessage);
+                    confirmButton.disabled = false;
+                }
+            } catch (error) {
+                showError(`Error confirming selection: ${error.message}`);
+                confirmButton.disabled = false;
+            }
+        }
+        
+        // Event listeners
+        hubFilter.addEventListener('input', filterHubs);
+        
+        hubSelect.addEventListener('change', function() {
+            const hubId = this.value;
+            selectedHub = null;
+            selectedProject = null;
+            projectSelect.innerHTML = '<option value="">First select a hub</option>';
+            projectSelect.disabled = true;
+            
+            if (hubId) {
+                selectedHub = hubs.find(hub => hub.acc_hub_id === hubId);
+                if (selectedHub) {
+                    loadProjects(selectedHub.acc_account_id);
+                }
+            }
+            
+            updateSelectionSummary();
+        });
+        
+        projectSelect.addEventListener('change', function() {
+            const projectId = this.value;
+            selectedProject = null;
+            
+            if (projectId) {
+                selectedProject = projects.find(project => project.acc_project_id === projectId);
+            }
+            
+            updateSelectionSummary();
+        });
+        
+        // Workspace event listeners
+        suggestWorkspaceBtn.addEventListener('click', suggestWorkspace);
+        
+        workspaceSlugInput.addEventListener('input', function() {
+            updateWorkspacePreview();
+            clearWorkspaceValidation();
+        });
+        
+        confirmButton.addEventListener('click', confirmSelection);
+        
+        // Initialize application
+        async function init() {
+            const statusOk = await checkStatus();
+            if (statusOk) {
+                await loadHubs();
+            }
+        }
+        
+        // Start the application
+        init();
+    </script>
+</body>
+</html>
+
+
+
